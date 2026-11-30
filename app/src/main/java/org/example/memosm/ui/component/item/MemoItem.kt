@@ -5,7 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.text.format.DateUtils
 import android.util.Log
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -82,6 +82,7 @@ import coil3.network.httpHeaders
 import org.example.memosm.R
 import org.example.memosm.api.resolveResourceUrl
 import org.example.memosm.model.Memo
+import org.example.memosm.model.MemoEditGesture
 import org.example.memosm.model.MemoRelationType
 import org.example.memosm.model.MemoState
 import org.example.memosm.model.Reaction
@@ -123,6 +124,7 @@ fun MemoItem(
     quickReactionOptions: List<String> = emptyList(),
     headerScale: Float,
     onHashtagClick: ((String) -> Unit)? = null,
+    editGesture: MemoEditGesture = MemoEditGesture.NONE,
 ) {
     val paperTone = LocalPaperTone.current
     var showMenu by remember { mutableStateOf(false) }
@@ -141,6 +143,8 @@ fun MemoItem(
         if (existing != null && onDeleteReaction != null) onDeleteReaction(existing)
         else onUpsertReaction?.invoke(emoji)
     }
+    val actions = memoCardActions(editGesture, onClick, onEdit)
+    val editLabel = stringResource(R.string.memo_action_edit)
 
     val unknownTime = stringResource(R.string.memo_unknown_time)
 
@@ -171,7 +175,19 @@ fun MemoItem(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+                    .then(
+                        if (actions != null) {
+                            Modifier.combinedClickable(
+                                onClick = actions.onClick,
+                                onClickLabel = editLabel.takeIf { actions.onOpenDetailsFromMenu != null },
+                                onDoubleClick = actions.onDoubleClick,
+                                onLongClick = actions.onLongClick,
+                                onLongClickLabel = editLabel.takeIf { actions.onLongClick != null },
+                            )
+                        } else {
+                            Modifier
+                        },
+                    )
                     .padding(
                         start = if (paperTone) 4.dp else 12.dp,
                         top = if (paperTone || user != null) 12.dp else 4.dp,
@@ -570,6 +586,16 @@ fun MemoItem(
         ActionSheet(
             onDismissRequest = { showMenu = false },
         ) {
+            actions?.onOpenDetailsFromMenu?.let { openDetails ->
+                ActionSheetItem(
+                    text = { Text(stringResource(R.string.memo_action_open_details)) },
+                    onClick = {
+                        showMenu = false
+                        openDetails()
+                    },
+                    leadingIcon = { Icon(Icons.Outlined.Description, contentDescription = null) },
+                )
+            }
             val serverName = memo.remoteName ?: memo.name?.takeIf { it.startsWith("memos/") }
             if (serverName != null && hostUrl.isNotBlank()) {
                 ActionSheetItem(
@@ -622,7 +648,7 @@ fun MemoItem(
             }
             if (onEdit != null) {
                 ActionSheetItem(
-                    text = { Text(stringResource(R.string.memo_action_edit)) },
+                    text = { Text(editLabel) },
                     onClick = {
                         showMenu = false
                         onEdit()
