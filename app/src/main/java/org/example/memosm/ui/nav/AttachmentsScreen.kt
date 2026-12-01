@@ -1,7 +1,6 @@
 package org.example.memosm.ui.nav
 
 import android.text.format.DateFormat
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -11,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -108,7 +108,6 @@ internal fun rememberTimelineEntries(
 fun AttachmentsScreen(
     viewModel: MemosViewModel,
     onToggleNavBar: ((Boolean) -> Unit)? = null,
-    isNavBarVisible: Boolean = true,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val attachmentPages = viewModel.attachments.collectAsLazyPagingItems()
@@ -161,11 +160,8 @@ fun AttachmentsScreen(
         onScrollUp = { onToggleNavBar?.invoke(true) },
     )
 
-    val navigationHeight = mainBottomBarHeight()
-    val bottomPadding by animateDpAsState(
-        targetValue = if (isNavBarVisible) navigationHeight else 16.dp,
-        label = "BottomPadding",
-    )
+    // Keep the list end in place when scrolling hides or shows the overlay bar.
+    val bottomPadding = if (onToggleNavBar != null) mainBottomBarHeight() else 16.dp
 
     // Double tap refresh logic: scroll to top
     // We keep track of the last processed trigger to avoid scrolling to top
@@ -179,7 +175,7 @@ fun AttachmentsScreen(
     }
 
     val paperTone = LocalPaperTone.current
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().navigationBarsPadding()) {
         if (paperTone) {
             PaperTonePageHeader(stringResource(R.string.nav_attachments), Modifier.statusBarsPadding())
         }
@@ -377,7 +373,7 @@ fun AttachmentsScreen(
                                     Text(
                                         text = stringResource(R.string.memo_list_end),
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.outline,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
                             }

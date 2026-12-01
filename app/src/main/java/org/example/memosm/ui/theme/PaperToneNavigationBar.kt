@@ -113,7 +113,7 @@ internal fun PaperToneNavigationBar(
                             tween(160), label = "paperToneNavIcon"
                         )
                         val labelColor by animateColorAsState(
-                            if (selected) colors.primary else colors.outline,
+                            if (selected) colors.primary else colors.onSurfaceVariant,
                             tween(160), label = "paperToneNavLabel"
                         )
                         val interaction = remember { MutableInteractionSource() }

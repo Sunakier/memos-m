@@ -467,7 +467,6 @@ private fun MainScreenContent(
                                     AttachmentsScreen(
                                         viewModel = viewModel,
                                         onToggleNavBar = toggleNavBar,
-                                        isNavBarVisible = isNavBarVisible,
                                     )
                                 }
 

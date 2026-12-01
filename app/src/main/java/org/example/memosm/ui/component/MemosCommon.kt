@@ -418,7 +418,7 @@ fun GenericMemosListPane(
                                 stringResource(R.string.memo_list_end),
                                 Modifier.padding(32.dp),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.outline,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
