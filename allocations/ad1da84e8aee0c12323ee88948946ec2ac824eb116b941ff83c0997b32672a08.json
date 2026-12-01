@@ -6,7 +6,7 @@
   "name": "1.0.4",
   "tag": "v1.0.4",
   "runId": 46692465894,
-  "complete": false,
+  "complete": true,
   "manifest": {
     "schema": 1,
     "source": "447d5f6b920d7da84efb4b11742eef6ba1f53f72",
@@ -38,5 +38,6 @@
         "digest": "sha256:7ee2652bd4c69e9160e3cda85fdc82bc7d6c47e37f645fd11f16ebe8ca0ea4a1"
       }
     ]
-  }
+  },
+  "publishedRunId": 46692465894
 }
