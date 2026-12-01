@@ -6,5 +6,37 @@
   "name": "1.0.4-ci-113",
   "tag": "ci-113",
   "runId": 46698103206,
-  "complete": false
+  "complete": false,
+  "manifest": {
+    "schema": 1,
+    "source": "3d6236cf2fbc33c39c6efe63467ac2f2a8435d1b",
+    "channel": "preview",
+    "versionName": "1.0.4-ci-113",
+    "versionCode": 113,
+    "tag": "ci-113",
+    "applicationId": "top.lazyerpaper.memosm",
+    "signerSha256": "17a7f4feee874fd644d60616d1938365467f07023acd30c9f71b8a8be49b7022",
+    "assets": [
+      {
+        "name": "MemosM-1.0.4-ci-113-arm64-v8a.apk",
+        "size": 12002947,
+        "digest": "sha256:17c1f07cc429bb3022c8629eb486da80afa0dc1ac7abd7c527ffa9b42dd24611"
+      },
+      {
+        "name": "MemosM-1.0.4-ci-113-armeabi-v7a.apk",
+        "size": 11315673,
+        "digest": "sha256:c089a09a5a4e5870991fad9a97b892f937de14382167316b7eb73e0c43368176"
+      },
+      {
+        "name": "MemosM-1.0.4-ci-113-mapping.txt.gz",
+        "size": 7942032,
+        "digest": "sha256:2946f4f7f2c33643a976a8a02024cd1143b5d4ea5edb63750bf5a487c19915ff"
+      },
+      {
+        "name": "SHA256SUMS-1.0.4-ci-113.txt",
+        "size": 303,
+        "digest": "sha256:b481ed41cf33a3d20e3bb43f3fff812dec38af9e693b7ed380cfda878eb22426"
+      }
+    ]
+  }
 }
