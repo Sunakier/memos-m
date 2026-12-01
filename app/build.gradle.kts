@@ -1,5 +1,6 @@
 import java.text.SimpleDateFormat
 import java.util.Date
+import java.util.Properties
 
 val gitShortHash: Provider<String> = providers.exec {
     commandLine("git", "rev-parse", "--short", "HEAD")
@@ -23,17 +24,27 @@ tasks.withType<Test>().configureEach {
     systemProperty("java.io.tmpdir", temporaryDir.absolutePath)
 }
 
+val releaseVersion = Properties().apply {
+    rootProject.file("version.properties").inputStream().use { load(it) }
+}
+val distributionVersionCode = providers.gradleProperty("versionCodeOverride")
+    .orElse(releaseVersion.getProperty("versionCode")).map(String::toInt)
+val distributionVersionName = providers.gradleProperty("versionNameOverride")
+    .orElse(releaseVersion.getProperty("versionName"))
+
 android {
     namespace = "org.example.memosm"
     compileSdk = 37
     compileSdkMinor = 1
     
     defaultConfig {
-        applicationId = "org.example.memosm"
+        applicationId = "top.lazyerpaper.memosm"
         minSdk = 24
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = distributionVersionCode.get().also {
+            require(it in 1..2_100_000_000) { "Invalid Android versionCode" }
+        }
+        versionName = distributionVersionName.get()
         buildConfigField("String", "GIT_HASH", "\"${gitShortHash.get()}\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -48,14 +59,30 @@ android {
         testBuildType = "canary"
     }
 
+    // Local signing credentials come from local.properties (gitignored); CI uses environment variables.
+    val localProps = Properties().apply {
+        rootProject.file("local.properties").takeIf { it.exists() }
+            ?.inputStream()?.use { load(it) }
+    }
+    // Blank path or alias values are placeholders. A blank password may be intentional.
+    fun localOrEnvNonBlank(prop: String, env: String): String? =
+        localProps.getProperty(prop)?.takeIf { it.isNotBlank() }
+            ?: providers.environmentVariable(env).orNull
+    fun localOrEnv(prop: String, env: String): String? =
+        localProps.getProperty(prop) ?: providers.environmentVariable(env).orNull
+
     signingConfigs {
         create("release") {
-            val keystorePath = providers.environmentVariable("KEYSTORE_PATH")
-            storeFile = keystorePath.map { file(it) }.orNull
+            storeFile = localOrEnvNonBlank("keystore.path", "KEYSTORE_PATH")
+                ?.let {
+                    val moduleFile = file(it)
+                    if (moduleFile.exists()) moduleFile else rootProject.file(it)
+                } ?: rootProject.file("app/release.keystore").takeIf { it.exists() }
 
-            storePassword = providers.environmentVariable("KEYSTORE_PASSWORD").orNull
-            keyAlias = providers.environmentVariable("KEY_ALIAS").orElse("key0").orNull
-            keyPassword = providers.environmentVariable("KEY_PASSWORD").orNull
+            storePassword = localOrEnv("keystore.password", "KEYSTORE_PASSWORD")
+            keyAlias = localOrEnvNonBlank("keystore.alias", "KEY_ALIAS") ?: "key0"
+            keyPassword = localOrEnv("keystore.keyPassword", "KEY_PASSWORD")
+                ?: localOrEnv("keystore.password", "KEYSTORE_PASSWORD")
         }
     }
 
@@ -91,12 +118,13 @@ android {
         }
     }
 
+    // The personal releases opt into ARM splits. Ordinary builds include every ABI.
     splits {
         abi {
             isEnable = providers.gradleProperty("abiSplits").orNull.toBoolean()
             reset()
-            include("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
-            isUniversalApk = true
+            include("arm64-v8a", "armeabi-v7a")
+            isUniversalApk = false
         }
     }
     androidResources {

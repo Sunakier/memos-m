@@ -53,4 +53,4 @@ jobs:
         env:
           VARIANT: ${{ matrix.variant }}
           ASSET_PREFIX: ${{ matrix.asset-prefix }}
-        run: python3 .github/actions/android-build/package-apks.py "$VARIANT" "$ASSET_PREFIX"
+        run: python3 .github/actions/android-build/package-apks.py package "$VARIANT" "$ASSET_PREFIX"

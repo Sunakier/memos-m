@@ -10,6 +10,10 @@
     !static !transient <fields>;
     <init>();
 }
+# Gson writes these fields when sending reactions to unversioned Memos servers.
+-keep class org.example.memosm.api.UpsertMemoReactionRequestUnversioned,org.example.memosm.api.ReactionInputUnversioned {
+    !static !transient <fields>;
+}
 -keep class org.example.memosm.data.offline.*SnapshotData,org.example.memosm.data.cache.CachedMemo,org.example.memosm.data.backup.BackupManifest,org.example.memosm.data.backup.BackupAccountData,org.example.memosm.data.backup.BackupIdentity,org.example.memosm.data.backup.BackupMemo,org.example.memosm.data.backup.BackupMedia,org.example.memosm.data.sync.PendingOp,org.example.memosm.data.sync.ReactionOpPayload {
     !static !transient <fields>;
     <init>();

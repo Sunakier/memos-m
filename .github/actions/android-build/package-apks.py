@@ -9,18 +9,20 @@ import shutil
 import subprocess
 from zipfile import ZipFile
 
-ABIS = {"arm64-v8a", "armeabi-v7a", "x86", "x86_64"}
+ABIS = {"arm64-v8a", "armeabi-v7a"}
 OUTPUT_DIR = Path("app/build/outputs")
 ASSET_DIR = Path("release-assets")
 
-# These Gson fields back password login, token login, and saved accounts.
+# These Gson fields back login, saved accounts, and unversioned reaction writes.
 JSON_FIELDS = {
     "api/CurrentSessionResponseV0353": {"user"},
     "api/GetCurrentUserResponseDtoV0280": {"user"},
+    "api/ReactionInputUnversioned": {"reactionType"},
     "api/SignInResponseDtoV0280": {"accessToken", "user"},
     "api/UserV0280": {"name", "username"},
     "api/SignInResponseV0353": {"accessToken", "user"},
     "api/UserV0353": {"name", "username"},
+    "api/UpsertMemoReactionRequestUnversioned": {"parent", "reaction"},
     "model/Account": {"accessToken", "hostUrl", "id", "isActive", "user"},
     "model/CreatePersonalAccessTokenRequest": {"description", "parent"},
     "model/CreatePersonalAccessTokenResponse": {"token"},
@@ -31,6 +33,15 @@ JSON_FIELDS = {
     "model/SignInRequest": {"passwordCredentials", "ssoCredentials"},
     "model/UserSnapshot": {"displayName", "name", "username"},
 }
+
+
+def find_build_tool(name):
+    build_tools = Path(os.environ["ANDROID_HOME"]) / "build-tools"
+    filenames = (name, f"{name}.exe", f"{name}.bat") if os.name == "nt" else (name,)
+    matches = [path for filename in filenames for path in build_tools.glob(f"*/{filename}")]
+    if not matches:
+        raise ValueError(f"{name} not found in {build_tools}")
+    return max(matches, key=lambda path: tuple(map(int, path.parent.name.split("-")[0].split("."))))
 
 
 def verify_json_fields(dexdump, apk):
@@ -69,9 +80,7 @@ def package(variant, prefix):
     apks = {}
     for output in metadata["elements"]:
         filters = output["filters"]
-        if not filters:
-            abi = "universal"
-        elif len(filters) == 1 and filters[0]["filterType"] == "ABI":
+        if len(filters) == 1 and filters[0]["filterType"] == "ABI":
             abi = filters[0]["value"]
         else:
             raise ValueError(f"Unexpected APK filters: {filters}")
@@ -80,20 +89,16 @@ def package(variant, prefix):
             raise ValueError(f"Duplicate APK output for {abi}")
         apks[abi] = apk_dir / output["outputFile"]
 
-    if apks.keys() != ABIS | {"universal"}:
+    if apks.keys() != ABIS:
         raise ValueError(f"Unexpected APK outputs: {sorted(apks)}")
 
-    build_tools = Path(os.environ["ANDROID_HOME"]) / "build-tools"
-    signers = list(build_tools.glob("*/apksigner"))
-    if not signers:
-        raise ValueError(f"apksigner not found in {build_tools}")
-    apksigner = max(signers, key=lambda path: tuple(map(int, path.parent.name.split("-")[0].split("."))))
-
+    apksigner = find_build_tool("apksigner")
     mapping = OUTPUT_DIR / "mapping" / variant / "mapping.txt"
     if mapping.stat().st_size == 0:
         raise ValueError(f"R8 mapping is empty: {mapping}")
 
-    verify_json_fields(apksigner.with_name("dexdump"), apks["universal"])
+    # Both ABI outputs use the same application DEX.
+    verify_json_fields(find_build_tool("dexdump"), apks["arm64-v8a"])
 
     ASSET_DIR.mkdir()
     for abi, apk in apks.items():
@@ -103,9 +108,8 @@ def package(variant, prefix):
                 for name in archive.namelist()
                 if len(entry := name.split("/")) == 3 and entry[0] == "lib" and entry[2].endswith(".so")
             }
-        expected_abis = ABIS if abi == "universal" else {abi}
-        if native_abis != expected_abis:
-            raise ValueError(f"{apk.name} has {sorted(native_abis)}, expected {sorted(expected_abis)}")
+        if native_abis != {abi}:
+            raise ValueError(f"{apk.name} has {sorted(native_abis)}, expected {abi}")
 
         subprocess.run([str(apksigner), "verify", str(apk)], check=True)
         asset = ASSET_DIR / f"{prefix}-{abi}.apk"
@@ -118,7 +122,14 @@ def package(variant, prefix):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("variant", choices=["canary", "insider"])
-    parser.add_argument("prefix")
+    commands = parser.add_subparsers(dest="command", required=True)
+    stage = commands.add_parser("package")
+    stage.add_argument("variant", choices=["canary", "insider"])
+    stage.add_argument("prefix")
+    check = commands.add_parser("verify-json-fields")
+    check.add_argument("apk", type=Path)
     args = parser.parse_args()
-    package(args.variant, args.prefix)
+    if args.command == "package":
+        package(args.variant, args.prefix)
+    else:
+        verify_json_fields(find_build_tool("dexdump"), args.apk)
