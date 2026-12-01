@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "channel": "preview",
+  "sha": "447d5f6b920d7da84efb4b11742eef6ba1f53f72",
+  "code": 111,
+  "name": "1.0.4-ci-111",
+  "tag": "ci-111",
+  "runId": 46690995047,
+  "complete": false
+}
