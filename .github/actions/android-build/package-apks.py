@@ -5,8 +5,10 @@ import gzip
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
+from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
 ABIS = {"arm64-v8a", "armeabi-v7a"}
@@ -44,13 +46,12 @@ def find_build_tool(name):
     return max(matches, key=lambda path: tuple(map(int, path.parent.name.split("-")[0].split("."))))
 
 
-def verify_json_fields(dexdump, apk):
-    remaining = {f"Lorg/example/memosm/{name};": set(fields) for name, fields in JSON_FIELDS.items()}
+def read_dex_fields(dexdump, dex, remaining):
     fields = None
     in_instance_fields = False
     # DEX uses modified UTF-8. Only ASCII descriptors and field names matter here.
     with subprocess.Popen(
-        [str(dexdump), "-n", str(apk)], stdout=subprocess.PIPE, encoding="utf-8", errors="replace"
+        [str(dexdump), "-n", str(dex)], stdout=subprocess.PIPE, encoding="utf-8", errors="replace"
     ) as process:
         for line in process.stdout:
             if line.startswith("  Class descriptor"):
@@ -66,7 +67,18 @@ def verify_json_fields(dexdump, apk):
                     fields.discard(line.partition(":")[2].strip().strip("'"))
 
         if process.wait() != 0:
-            raise RuntimeError(f"dexdump failed for {apk.name}")
+            raise RuntimeError(f"dexdump failed for {dex.name}")
+
+
+def verify_json_fields(dexdump, apk):
+    remaining = {f"Lorg/example/memosm/{name};": set(fields) for name, fields in JSON_FIELDS.items()}
+    # Windows dexdump cannot map DEX entries directly from a compressed APK.
+    with ZipFile(apk) as archive, TemporaryDirectory() as directory:
+        for name in archive.namelist():
+            if re.fullmatch(r"classes(?:[0-9]+)?\.dex", name):
+                read_dex_fields(dexdump, Path(archive.extract(name, directory)), remaining)
+                if not any(remaining.values()):
+                    break
 
     missing = [f"{descriptor}: {', '.join(sorted(fields))}" for descriptor, fields in remaining.items() if fields]
     if missing:
